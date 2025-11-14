@@ -1,0 +1,50 @@
+import streamlit as st
+import requests
+import time
+import pandas as pd
+from datetime import datetime
+
+# ------- helper function FIRST --------
+def get_player_count(appid: int) -> int:
+    url = f"https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid={appid}"
+    res = requests.get(url)
+    res.raise_for_status()
+    data = res.json()
+    return data["response"].get("player_count", 0)
+
+#### Visual data  ###
+st.header("Compare Player Counts")
+
+# Ask for multiple games
+game_names = st.text_area("Enter game names (one per line)", height=100)
+
+if game_names:
+    game_list = []
+    player_counts = []
+    
+    for game_name in game_names.strip().split('\n'):
+        if game_name.strip():
+            vis_base = "https://store.steampowered.com/api/storesearch/?term="
+            vis_end = vis_base + game_name.strip() + "&l=english&cc=US"
+            vis_response = requests.get(vis_end)
+            vis_data = vis_response.json()
+            items = vis_data.get("items", [])
+            
+            if items:
+                app_id = items[0]["id"]
+                game_title = items[0]["name"]
+                count = get_player_count(app_id)
+                
+                game_list.append(game_title)
+                player_counts.append(count)
+                st.success(f"{game_title}: {count} players")
+            else:
+                st.warning(f"Could not find: {game_name}")
+    
+    if game_list:
+        # Create and display bar chart
+        df = pd.DataFrame({
+            "Game": game_list,
+            "Players": player_counts
+        })
+        st.bar_chart(df.set_index("Game"))
